@@ -1,0 +1,6 @@
+{
+  "name": "Cek Resi Massal J&T Cargo",
+  "description": "Aplikasi pelacakan banyak nomor resi J&T Cargo Indonesia sekaligus dengan progres real-time, filter status, detail timeline, verifikasi 4 digit, dan ekspor CSV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

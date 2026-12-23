@@ -1,0 +1,300 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidShipment(data, userId, waybillId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'waybillNo',
+          'searchType',
+          'state',
+          'stateLabel',
+          'checkedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'waybillNo',
+          'keyword',
+          'searchType',
+          'state',
+          'stateLabel',
+          'latestStatus',
+          'latestTime',
+          'latestDescription',
+          'latestNetwork',
+          'originCity',
+          'destinationCity',
+          'pickupOutlet',
+          'pickupDate',
+          'outletPhone',
+          'note',
+          'returnPickedUp',
+          'returnPickedUpAt',
+          'requiresVerification',
+          'verified',
+          'errorMessage',
+          'checkedAt',
+          'info',
+          'events',
+          'subWaybills',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.waybillNo is string && data.waybillNo.size() >= 4 && data.waybillNo.size() <= 64
+        && data.waybillNo.matches('^[A-Za-z0-9][A-Za-z0-9\\-_]{3,63}$')
+        && data.waybillNo == waybillId
+        && isOptionalString(data, 'keyword', 64)
+        && data.searchType is string && data.searchType in ['1', '2']
+        && data.state is string && data.state in [
+          'pending',
+          'loading',
+          'delivered',
+          'in_transit',
+          'returned',
+          'void',
+          'verification_required',
+          'not_found',
+          'error'
+        ]
+        && data.stateLabel is string && data.stateLabel.size() <= 64
+        && isOptionalString(data, 'latestStatus', 160)
+        && isOptionalString(data, 'latestTime', 64)
+        && isOptionalString(data, 'latestDescription', 1000)
+        && isOptionalString(data, 'latestNetwork', 128)
+        && isOptionalString(data, 'originCity', 128)
+        && isOptionalString(data, 'destinationCity', 128)
+        && isOptionalString(data, 'pickupOutlet', 64)
+        && isOptionalString(data, 'pickupDate', 32)
+        && isOptionalString(data, 'outletPhone', 32)
+        && isOptionalString(data, 'note', 500)
+        && isOptionalBool(data, 'returnPickedUp')
+        && isOptionalString(data, 'returnPickedUpAt', 64)
+        && isOptionalBool(data, 'requiresVerification')
+        && isOptionalBool(data, 'verified')
+        && isOptionalString(data, 'errorMessage', 500)
+        && data.checkedAt is string && data.checkedAt.size() <= 64
+        && (!('info' in data) || data.info == null || (data.info is map && data.info.size() <= 30))
+        && (!('events' in data) || (
+          data.events is list
+          && data.events.size() <= 30
+          && (data.events.size() == 0 || data.events[0] is map)
+        ))
+        && (!('subWaybills' in data) || (
+          data.subWaybills is list
+          && data.subWaybills.size() <= 50
+          && (data.subWaybills.size() == 0 || (data.subWaybills[0] is string && data.subWaybills[0].size() <= 64))
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOutletConfig(data, userId, outletCode) {
+      return data.keys().hasAll([
+          'ownerId',
+          'code',
+          'alias',
+          'phone',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'code',
+          'alias',
+          'phone',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 32
+        && data.code.matches('^[A-Za-z0-9_\\-]+$')
+        && data.code == outletCode
+        && data.alias is string && data.alias.size() <= 100
+        && data.phone is string && data.phone.size() <= 32
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'defaultValidateCode',
+          'autoValidate',
+          'stuckDaysThreshold',
+          'lang',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'defaultValidateCode',
+          'validateCodes',
+          'autoValidate',
+          'stuckDaysThreshold',
+          'lang',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.defaultValidateCode is string && data.defaultValidateCode.size() <= 4
+        && data.defaultValidateCode.matches('^(\\d{4})?$')
+        && (!('validateCodes' in data) || (
+          data.validateCodes is string
+          && data.validateCodes.size() <= 64
+          && data.validateCodes.matches('^(\\d{4}(,\\d{4}){0,9})?$')
+        ))
+        && data.autoValidate is bool
+        && data.stuckDaysThreshold is int && data.stuckDaysThreshold >= 1 && data.stuckDaysThreshold <= 30
+        && data.lang is string && data.lang in ['ID', 'EN', 'CN']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/shipments/{waybillId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(waybillId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(waybillId)
+        && isValidShipment(incoming(), userId, waybillId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(waybillId)
+        && isValidShipment(incoming(), userId, waybillId)
+        && existing().ownerId == userId
+        && incoming().ownerId == existing().ownerId
+        && incoming().waybillNo == existing().waybillNo
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['returnPickedUp', 'returnPickedUpAt', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'keyword',
+            'searchType',
+            'state',
+            'stateLabel',
+            'latestStatus',
+            'latestTime',
+            'latestDescription',
+            'latestNetwork',
+            'originCity',
+            'destinationCity',
+            'pickupOutlet',
+            'pickupDate',
+            'outletPhone',
+            'note',
+            'returnPickedUp',
+            'returnPickedUpAt',
+            'requiresVerification',
+            'verified',
+            'errorMessage',
+            'checkedAt',
+            'info',
+            'events',
+            'subWaybills',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(waybillId);
+    }
+
+    match /users/{userId}/outlets/{outletCode} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(outletCode);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(outletCode)
+        && isValidOutletConfig(incoming(), userId, outletCode)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(outletCode)
+        && isValidOutletConfig(incoming(), userId, outletCode)
+        && existing().ownerId == userId
+        && incoming().ownerId == existing().ownerId
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['alias', 'phone', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(outletCode);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && isValidId(userId) && settingId == 'preferences';
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && settingId == 'preferences'
+        && isValidPreferences(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && settingId == 'preferences'
+        && isValidPreferences(incoming(), userId)
+        && existing().ownerId == userId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'defaultValidateCode',
+          'validateCodes',
+          'autoValidate',
+          'stuckDaysThreshold',
+          'lang',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && settingId == 'preferences';
+    }
+  }
+}

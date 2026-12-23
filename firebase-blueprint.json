@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "Shipment": {
+      "title": "Shipment",
+      "description": "Tracked J&T Cargo shipment record persisted per user for ongoing recap.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "waybillNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9\\-_]{3,63}$"
+        },
+        "keyword": { "type": "string", "maxLength": 64 },
+        "searchType": { "type": "string", "enum": ["1", "2"] },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "loading",
+            "delivered",
+            "in_transit",
+            "returned",
+            "void",
+            "verification_required",
+            "not_found",
+            "error"
+          ]
+        },
+        "stateLabel": { "type": "string", "maxLength": 64 },
+        "latestStatus": { "type": "string", "maxLength": 160 },
+        "latestTime": { "type": "string", "maxLength": 64 },
+        "latestDescription": { "type": "string", "maxLength": 1000 },
+        "latestNetwork": { "type": "string", "maxLength": 128 },
+        "originCity": { "type": "string", "maxLength": 128 },
+        "destinationCity": { "type": "string", "maxLength": 128 },
+        "pickupOutlet": { "type": "string", "maxLength": 64 },
+        "pickupDate": { "type": "string", "maxLength": 32 },
+        "outletPhone": { "type": "string", "maxLength": 32 },
+        "note": { "type": "string", "maxLength": 500 },
+        "returnPickedUp": { "type": "boolean" },
+        "returnPickedUpAt": { "type": "string", "maxLength": 64 },
+        "requiresVerification": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "checkedAt": { "type": "string", "maxLength": 64 },
+        "info": { "type": "object" },
+        "events": { "type": "array" },
+        "subWaybills": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "waybillNo",
+        "searchType",
+        "state",
+        "stateLabel",
+        "checkedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OutletConfig": {
+      "title": "OutletConfig",
+      "description": "User-defined alias name and contact phone for a J&T Cargo drop-off outlet.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "alias": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "alias", "phone", "notes", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Personal tracking preferences such as default 4-digit code and stuck threshold.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "defaultValidateCode": {
+          "type": "string",
+          "maxLength": 4,
+          "pattern": "^(\\d{4})?$"
+        },
+        "validateCodes": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(\\d{4}(,\\d{4}){0,9})?$"
+        },
+        "autoValidate": { "type": "boolean" },
+        "stuckDaysThreshold": { "type": "integer" },
+        "lang": { "type": "string", "enum": ["ID", "EN", "CN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "defaultValidateCode",
+        "autoValidate",
+        "stuckDaysThreshold",
+        "lang",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/shipments/{waybillId}": {
+      "schema": { "$ref": "#/entities/Shipment" },
+      "description": "Private persisted J&T Cargo shipments owned by userId."
+    },
+    "/users/{userId}/outlets/{outletCode}": {
+      "schema": { "$ref": "#/entities/OutletConfig" },
+      "description": "Private outlet alias names and phone contacts owned by userId."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Private user tracking preferences document (settingId = 'preferences')."
+    }
+  }
+}
